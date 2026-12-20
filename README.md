@@ -57,7 +57,7 @@ Everything is in [lib/data.ts](lib/data.ts): company details, services, projects
 - **Testimonial photos:** put the files in `public/` and set `photo: "/name.jpg"`. They are shown in black and white automatically.
 - **Project screenshots:** these are monochrome placeholder mockups for now, drawn in [components/ui/Mockup.tsx](components/ui/Mockup.tsx).
 
-## Deploy (Cloudflare Pages)
+## Deploy (Cloudflare)
 
 The site is a static export (`output: "export"`): `npm run build` writes the whole site to `out/`. The contact form API runs as a Cloudflare Pages Function in [functions/api/contact.ts](functions/api/contact.ts).
 
@@ -70,7 +70,9 @@ The site is a static export (`output: "export"`): `npm run build` writes the who
 
 Then add the contact form variables under **Settings → Variables and Secrets** (see below) and redeploy.
 
-The same `out/` folder also works on any static host, but the contact form needs Cloudflare Pages Functions.
+The same `out/` folder also works on any static host, but the contact form needs Cloudflare (Pages or Workers).
+
+**Cloudflare Workers** (Workers Builds, deploy command `npx wrangler deploy`): use build command `npm run build`. [wrangler.jsonc](wrangler.jsonc) serves `out/` as static assets and sends `/api/*` to [worker/index.ts](worker/index.ts), which runs the same contact handler. If your Worker has a different name, change `name` in `wrangler.jsonc` to match it. Add the contact form variables under the Worker's **Settings → Variables and Secrets**.
 
 ## Contact form email
 
@@ -90,6 +92,8 @@ CONTACT_FROM_EMAIL="Qantara Lab <website@qantaralab.com>"   # must be a domain v
 ```
 app/                   layout, pages, SEO files
 functions/api/         contact form endpoint (Cloudflare Pages Function)
+worker/                Worker entry for Cloudflare Workers deploys
+wrangler.jsonc         Cloudflare Workers config
 components/sections/   page sections
 components/ui/         Button, Eyebrow, RichTitle, Stretch, BrandIcon, Mockup, ProjectCard, ...
 components/Motion.tsx  the single animation layer
