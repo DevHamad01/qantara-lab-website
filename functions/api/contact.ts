@@ -1,17 +1,18 @@
 import { contact, site } from "../../lib/data";
 
 /*
-  Contact form endpoint, running as a Cloudflare Pages Function at POST /api/contact.
+  Contact form endpoint at POST /api/contact. Runs as a Cloudflare Pages Function,
+  and on Cloudflare Workers through worker/index.ts.
   (The site itself is a static export, so this lives outside the Next.js app.)
 
   Sends the enquiry by email through Resend (https://resend.com). Set these in
-  Cloudflare → your Pages project → Settings → Variables and Secrets:
+  Cloudflare → your Worker or Pages project → Settings → Variables and Secrets:
     RESEND_API_KEY      — API key (add it as a Secret)
     CONTACT_TO_EMAIL    — where enquiries go (e.g. hello@qantaralab.com)
     CONTACT_FROM_EMAIL  — verified sender, e.g. "Qantara Lab <website@qantaralab.com>"
 */
 
-type Env = {
+export type Env = {
   RESEND_API_KEY?: string;
   CONTACT_TO_EMAIL?: string;
   CONTACT_FROM_EMAIL?: string;
