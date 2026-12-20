@@ -1,0 +1,7 @@
+# Cloudflare Pages headers. The share images are exported without a file extension,
+# so tell browsers and LinkedIn/X/WhatsApp crawlers that they are PNGs.
+/opengraph-image
+  Content-Type: image/png
+
+/twitter-image
+  Content-Type: image/png

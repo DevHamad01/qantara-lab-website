@@ -10,7 +10,7 @@ Built with **Next.js 16 (App Router), React 19, Tailwind CSS v4, GSAP and Lenis*
 - A full-width stretched wordmark, line-mask heading reveals, scroll-filled text, parallax and counters
 - One motion layer driven by data attributes: `data-split`, `data-chars`, `data-reveal`, `data-fill`, `data-counter`, `data-speed`, `data-stack` and `data-scale-in`
 - A portfolio index at `/work` and a case-study page for every project at `/work/[slug]`
-- A contact form that sends email through [Resend](https://resend.com), with a honeypot spam field
+- A contact form that sends email through [Resend](https://resend.com) from a Cloudflare Pages Function, with a honeypot spam field
 - SEO: metadata, generated Open Graph and Twitter images, sitemap, robots and JSON-LD
 - A WhatsApp button, a back-to-top button, a live local clock and a custom 404 page
 - A nav that switches tone over dark sections
@@ -44,8 +44,8 @@ Built with **Next.js 16 (App Router), React 19, Tailwind CSS v4, GSAP and Lenis*
 ```bash
 npm install
 npm run dev      # http://localhost:3000
-npm run build    # production build
-npm start        # serve the build
+npm run build    # static export in out/
+npx serve out    # preview the build locally
 ```
 
 ## Customize
@@ -57,9 +57,24 @@ Everything is in [lib/data.ts](lib/data.ts): company details, services, projects
 - **Testimonial photos:** put the files in `public/` and set `photo: "/name.jpg"`. They are shown in black and white automatically.
 - **Project screenshots:** these are monochrome placeholder mockups for now, drawn in [components/ui/Mockup.tsx](components/ui/Mockup.tsx).
 
+## Deploy (Cloudflare Pages)
+
+The site is a static export (`output: "export"`): `npm run build` writes the whole site to `out/`. The contact form API runs as a Cloudflare Pages Function in [functions/api/contact.ts](functions/api/contact.ts).
+
+| Setting | Value |
+|---|---|
+| Framework preset | Next.js (Static HTML Export) |
+| Build command | `npm run build` |
+| Build output directory | `out` |
+| Root directory | (leave empty) |
+
+Then add the contact form variables under **Settings → Variables and Secrets** (see below) and redeploy.
+
+The same `out/` folder also works on any static host, but the contact form needs Cloudflare Pages Functions.
+
 ## Contact form email
 
-The form posts to `/api/contact`, which sends the enquiry by email through Resend. Copy `.env.example` to `.env.local` and fill it in:
+The form posts to `/api/contact`, which sends the enquiry by email through Resend. In Cloudflare Pages, add these under **Settings → Variables and Secrets** (add the API key as a Secret):
 
 ```
 RESEND_API_KEY=...
@@ -67,13 +82,14 @@ CONTACT_TO_EMAIL=hello@qantaralab.com
 CONTACT_FROM_EMAIL="Qantara Lab <website@qantaralab.com>"   # must be a domain verified in Resend
 ```
 
-- **Development without a key:** enquiries are printed in the terminal.
-- **Production without a key:** the form shows an error and asks the visitor to email or WhatsApp instead, so no enquiry is silently lost.
+- **Without a key:** the form shows an error and asks the visitor to email or WhatsApp instead, so no enquiry is silently lost.
+- **Testing the form locally:** `npm run dev` serves only the Next.js site, so `/api/contact` is not there. To test the form, build and run the site with the function: `npm run build && npx wrangler pages dev out` (put the variables in a `.dev.vars` file).
 
 ## Project structure
 
 ```
-app/                   layout, pages, API route, SEO files
+app/                   layout, pages, SEO files
+functions/api/         contact form endpoint (Cloudflare Pages Function)
 components/sections/   page sections
 components/ui/         Button, Eyebrow, RichTitle, Stretch, BrandIcon, Mockup, ProjectCard, ...
 components/Motion.tsx  the single animation layer

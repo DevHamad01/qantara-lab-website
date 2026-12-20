@@ -1,14 +1,21 @@
-import { NextResponse } from "next/server";
-import { contact, site } from "@/lib/data";
+import { contact, site } from "../../lib/data";
 
 /*
-  Contact form endpoint.
-  Sends the enquiry by email through Resend (https://resend.com) when these env vars are set:
-    RESEND_API_KEY      — API key
+  Contact form endpoint, running as a Cloudflare Pages Function at POST /api/contact.
+  (The site itself is a static export, so this lives outside the Next.js app.)
+
+  Sends the enquiry by email through Resend (https://resend.com). Set these in
+  Cloudflare → your Pages project → Settings → Variables and Secrets:
+    RESEND_API_KEY      — API key (add it as a Secret)
     CONTACT_TO_EMAIL    — where enquiries go (e.g. hello@qantaralab.com)
     CONTACT_FROM_EMAIL  — verified sender, e.g. "Qantara Lab <website@qantaralab.com>"
-  In development without a key, the enquiry is logged to the server console instead.
 */
+
+type Env = {
+  RESEND_API_KEY?: string;
+  CONTACT_TO_EMAIL?: string;
+  CONTACT_FROM_EMAIL?: string;
+};
 
 type Payload = {
   name?: unknown;
@@ -22,17 +29,19 @@ type Payload = {
 
 const str = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const json = (data: unknown, status = 200) =>
+  new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json" } });
 
-export async function POST(req: Request) {
+export const onRequestPost = async ({ request, env }: { request: Request; env: Env }) => {
   let body: Payload;
   try {
-    body = await req.json();
+    body = await request.json();
   } catch {
-    return NextResponse.json({ ok: false, error: "Invalid request." }, { status: 400 });
+    return json({ ok: false, error: "Invalid request." }, 400);
   }
 
   // Bots fill every field; quietly accept and drop.
-  if (str(body.website, 200)) return NextResponse.json({ ok: true });
+  if (str(body.website, 200)) return json({ ok: true });
 
   const name = str(body.name, 100);
   const email = str(body.email, 200);
@@ -47,7 +56,7 @@ export async function POST(req: Request) {
   if (!name) errors.name = "Please tell us your name.";
   if (!EMAIL.test(email)) errors.email = "Please enter a valid email address.";
   if (message.length < 10) errors.message = "Please add a few words about your project.";
-  if (Object.keys(errors).length) return NextResponse.json({ ok: false, errors }, { status: 422 });
+  if (Object.keys(errors).length) return json({ ok: false, errors }, 422);
 
   const lines = [`Name: ${name}`, `Email: ${email}`];
   if (company) lines.push(`Company: ${company}`);
@@ -55,24 +64,17 @@ export async function POST(req: Request) {
   if (timeline) lines.push(`Timeline: ${timeline}`);
   const text = [...lines, "", message].join("\n");
 
-  const key = process.env.RESEND_API_KEY;
-  const to = process.env.CONTACT_TO_EMAIL || site.email;
-
-  if (!key) {
-    if (process.env.NODE_ENV !== "production") {
-      console.log("\n[contact] New enquiry (email not configured):\n" + text + "\n");
-      return NextResponse.json({ ok: true });
-    }
+  if (!env.RESEND_API_KEY) {
     console.error("[contact] RESEND_API_KEY is not set; enquiry could not be delivered.");
-    return NextResponse.json({ ok: false, error: "Sending is not set up yet." }, { status: 503 });
+    return json({ ok: false, error: "Sending is not set up yet." }, 503);
   }
 
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
-    headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+    headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, "Content-Type": "application/json" },
     body: JSON.stringify({
-      from: process.env.CONTACT_FROM_EMAIL || `${site.name} <onboarding@resend.dev>`,
-      to: [to],
+      from: env.CONTACT_FROM_EMAIL || `${site.name} <onboarding@resend.dev>`,
+      to: [env.CONTACT_TO_EMAIL || site.email],
       reply_to: email,
       subject: `New project enquiry — ${name}${company ? ` (${company})` : ""}`,
       text,
@@ -81,7 +83,7 @@ export async function POST(req: Request) {
 
   if (!res.ok) {
     console.error("[contact] Resend error", res.status, await res.text().catch(() => ""));
-    return NextResponse.json({ ok: false, error: "Could not send right now." }, { status: 502 });
+    return json({ ok: false, error: "Could not send right now." }, 502);
   }
-  return NextResponse.json({ ok: true });
-}
+  return json({ ok: true });
+};
